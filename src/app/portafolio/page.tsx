@@ -4,11 +4,11 @@ import { leerPosiciones, leerMovimientos, leerResumen } from "@/lib/providers/po
 import { leerRanking } from "@/lib/providers/ranking";
 import { nivelesIbkr } from "@/lib/providers/portafolioIbkr";
 import { PortafolioVsSP } from "@/components/PortafolioVsSP";
-import { CuentaViva, GananciaAnioVivo, PortafolioEnVivo, RendimientoCuenta, PctAnioVivo } from "@/components/PortafolioVivo";
+import { CuentaViva, PortafolioEnVivo, RendimientoCuenta, PctAnioVivo } from "@/components/PortafolioVivo";
 import { PosicionesGraficas } from "@/components/PosicionesGraficas";
 import { Movimientos } from "@/components/Movimientos";
 import { Card, Eyebrow } from "@/components/ui";
-import { fmtMoney, fmtPct } from "@/lib/format";
+import { fmtPct } from "@/lib/format";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ cuenta?: string }> }): Promise<Metadata> {
   const c = (await searchParams).cuenta;
@@ -29,15 +29,13 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
   const principal = cuenta === "principal";
   const [pos, mov, res, rk, niveles] = await Promise.all([leerPosiciones(cuenta), leerMovimientos(cuenta), principal ? leerResumen() : Promise.resolve(null), leerRanking(200), principal ? nivelesIbkr().catch(() => []) : Promise.resolve([])]);
   // Rentabilidad por año calendario: % ponderado por tiempo (último nivel del año / último del año anterior)
-  // y en dinero lo ganado vendiendo ese año; el año en curso suma además lo que va ganando lo que todavía se tiene.
   const anios = [...new Set([...niveles.map((n) => new Date(n.t).getUTCFullYear()), ...mov.map((m) => Number(m.fecha.slice(0, 4)))])].sort((a, b) => b - a);
   const anioActual = anios[0];
   const porAnio = anios.map((y) => {
     const ult = (yy: number) => niveles.filter((n) => new Date(n.t).getUTCFullYear() === yy).at(-1)?.c;
     const base = ult(y - 1) ?? niveles.find((n) => new Date(n.t).getUTCFullYear() === y)?.c;
     const fin = ult(y);
-    const vendido = mov.filter((m) => m.fecha.startsWith(String(y))).reduce((a, m) => a + (m.pnl_realizado ?? 0), 0);
-    return { y, pct: base && fin ? (fin / base - 1) * 100 : null, vendido };
+    return { y, pct: base && fin ? (fin / base - 1) * 100 : null };
   });
   const senal = new Map(rk.map((r) => [r.ticker, r]));
   const act = res?.actualizado ?? pos[0]?.actualizado;
@@ -79,7 +77,7 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
       <CuentaViva pos={pos} ops={mov.map(({ fecha, ticker, tipo, cantidad, precio }) => ({ fecha, ticker, tipo, cantidad, precio })).slice(0, 60)} efectivo={res?.efectivo ?? null}>
       <PortafolioEnVivo realizado={realizado} ventas={ventas} senales={Object.fromEntries(pos.map((p) => [p.ticker, senal.get(p.ticker)?.senal_key ? { key: senal.get(p.ticker)!.senal_key!, label: senal.get(p.ticker)!.senal ?? "" } : undefined]))} />
 
-      {porAnio.length > 0 && (
+      {principal && porAnio.length > 0 && (
         <section className="space-y-2">
           <Eyebrow>Rentabilidad por año</Eyebrow>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -91,17 +89,10 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
                 ) : a.pct != null && (
                   <p className="num font-display text-3xl leading-tight" style={{ color: a.pct >= 0 ? "var(--sig-strong)" : "var(--sig-avoid)" }}>{fmtPct(a.pct, 2, true)}</p>
                 )}
-                {a.y === anioActual ? (
-                  <GananciaAnioVivo vendido={a.vendido} />
-                ) : (
-                  <p className="num text-sm mt-1">
-                    Ganancia en ventas: <b style={{ color: a.vendido >= 0 ? "var(--sig-strong)" : "var(--sig-avoid)" }}>{a.vendido >= 0 ? "+" : "−"}{fmtMoney(Math.abs(a.vendido))}</b>
-                  </p>
-                )}
               </Card>
             ))}
           </div>
-          <p className="text-xs text-ink-soft">{principal && "% = rentabilidad ponderada por tiempo, calculada con nuestras órdenes y los cierres de mercado (los aportes no cuentan como ganancia; sin dividendos, comisiones ni efectivo). "}Ganancia en dólares = ventas cerradas en el año más, en el año en curso, lo que van ganando a precio de ahora las posiciones abiertas, desde que se compraron.</p>
+          {principal && <p className="text-xs text-ink-soft">{"% = rentabilidad ponderada por tiempo, calculada con nuestras órdenes y los cierres de mercado (los aportes no cuentan como ganancia; sin dividendos, comisiones ni efectivo). "}</p>}
         </section>
       )}
 

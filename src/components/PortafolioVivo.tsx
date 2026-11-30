@@ -164,19 +164,6 @@ export function CuentaViva({ pos, ops, efectivo, children }: { pos: PosicionPubl
 }
 const useCuentaViva = () => useContext(CuentaCtx)!;
 
-/** Ganancia en dólares del año en curso: ventas del año + lo abierto a precio de ahora. */
-export function GananciaAnioVivo({ vendido }: { vendido: number }) {
-  const { pnl, listo } = useCuentaViva();
-  if (!listo) return <span className="skeleton block h-10 w-40 mt-1" />;
-  const t = vendido + pnl;
-  return (
-    <>
-      <p className="num text-sm mt-1">Ganancia: <b style={{ color: tono(t) }}>{signo(t)}</b></p>
-      <p className="num text-xs text-ink-soft">En ventas del año {signo(vendido)} · en lo que tenemos {signo(pnl)}</p>
-    </>
-  );
-}
-
 export function PortafolioEnVivo({ senales, realizado, ventas = {} }: { senales: Record<string, { key: string; label: string } | undefined>; realizado: number; ventas?: Ventas }) {
   const { filas, total, dia, pnl, cuenta, efectivo, asOf, fallo, hoyInvertido, hoyCuenta, listo } = useCuentaViva();
   const ctl = useOrden<KPos>("valor", true, ["ticker"]);
