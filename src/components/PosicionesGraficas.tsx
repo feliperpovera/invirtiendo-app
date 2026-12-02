@@ -9,7 +9,8 @@ import { SelectOrden, useOrden } from "./Orden";
 import { TickerLogo } from "./TickerLogo";
 import { fmtMoney, fmtPct } from "@/lib/format";
 
-const RANGOS = ["1D", "1S", "1M", "3M", "6M", "YTD", "1A"] as const;
+const RANGOS = ["SEM", "1D", "1S", "1M", "3M", "6M", "YTD", "1A"] as const;
+const NOMBRE: Partial<Record<(typeof RANGOS)[number], string>> = { SEM: "Semanal" };
 type Serie = { base: number | null; points: PricePoint[] } | null;
 
 /** Mini gráfica de velas (o área si la fuente no trae apertura/máx/mín) con línea base punteada y marcas de nuestras compras/ventas. */
@@ -55,7 +56,7 @@ function Mini({ s, ops }: { s: Serie; ops: Array<{ t: number; venta: boolean }> 
 
 /** Cada posición del portafolio en su propia gráfica, sobre la misma línea de tiempo que la cuenta. */
 export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]; movimientos: Array<{ fecha: string; ticker: string; tipo: string }> }) {
-  const [rango, setRango] = useState<(typeof RANGOS)[number]>("1M");
+  const [rango, setRango] = useState<(typeof RANGOS)[number]>("SEM");
   const [series, setSeries] = useState<Record<string, Serie>>({});
   useEffect(() => {
     let vivo = true;
@@ -77,12 +78,12 @@ export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <Eyebrow>Cada acción, una a una</Eyebrow>
+        <Eyebrow>{rango === "SEM" ? "Velas semanales · cada acción, últimos 6 meses" : "Cada acción, una a una"}</Eyebrow>
         <SelectOrden ctl={ctl} opciones={[["valor", "Posición"], ["ticker", "Acción"], ["precio", "Precio"], ["cambio", "Cambio %"]]} />
         <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1">
           {RANGOS.map((r) => (
             <button key={r} type="button" aria-pressed={rango === r} onClick={() => setRango(r)} className={`rounded-full px-2.5 py-1 text-xs font-bold ${rango === r ? "bg-ink text-cream" : "border border-line text-ink-soft hover:border-ink"}`}>
-              {r}
+              {NOMBRE[r] ?? r}
             </button>
           ))}
         </div>
@@ -111,7 +112,7 @@ export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]
           );
         })}
       </div>
-      <p className="text-xs text-ink-soft mt-2">Línea punteada = precio al inicio del periodo. Puntos: <b className="text-olive-deep">● compra</b> y <b className="text-terracotta">● venta</b> nuestras dentro del periodo.</p>
+      <p className="text-xs text-ink-soft mt-2">{rango === "SEM" ? "Cada vela es una semana: verde si cerró arriba de su apertura, roja si cerró abajo. " : ""}Línea punteada = precio al inicio del periodo. Puntos: <b className="text-olive-deep">● compra</b> y <b className="text-terracotta">● venta</b> nuestras dentro del periodo.</p>
     </section>
   );
 }
