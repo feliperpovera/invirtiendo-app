@@ -2,11 +2,33 @@
 use serde_json::{json, Value};
 
 /// Un día de la serie: tiempo (ms), cierre, máximo, mínimo (como `toPoints` + `p.h ?? p.c`).
-struct Dia {
+pub struct Dia {
     t: f64,
     c: f64,
     h: f64,
     l: f64,
+}
+
+/// Una barra de Yahoo como `toPoints`: sin tiempo o sin cierre numérico no cuenta; máximo y mínimo
+/// valen solo si llegan apertura, máximo y mínimo (si no, caen al cierre). Lo usan los dos lectores.
+pub fn vela(
+    t: Option<f64>,
+    c: Option<f64>,
+    o: Option<f64>,
+    h: Option<f64>,
+    l: Option<f64>,
+) -> Option<Dia> {
+    let (t, c) = (t?, c?);
+    let (h, l) = match (o, h, l) {
+        (Some(_), Some(h), Some(l)) => (h, l),
+        _ => (c, c),
+    };
+    Some(Dia {
+        t: t * 1000.0,
+        c,
+        h,
+        l,
+    })
 }
 
 /// Número como `Value`, como lo escribe `JSON.stringify` (para respuestas chicas como /api/health).
@@ -100,27 +122,26 @@ fn dias(texto: &str) -> Result<Vec<Dia>, String> {
     let col = |v: &Vec<Option<f64>>, i: usize| v.get(i).copied().flatten();
     let mut out = Vec::with_capacity(r.timestamp.len());
     for (i, t) in r.timestamp.iter().enumerate() {
-        let (Some(t), Some(c)) = (*t, col(&q.close, i)) else {
-            continue;
-        };
-        let (h, l) = match (col(&q.open, i), col(&q.high, i), col(&q.low, i)) {
-            (Some(_), Some(h), Some(l)) => (h, l),
-            _ => (c, c),
-        };
-        out.push(Dia {
-            t: t * 1000.0,
-            c,
-            h,
-            l,
-        });
+        out.extend(vela(
+            *t,
+            col(&q.close, i),
+            col(&q.open, i),
+            col(&q.high, i),
+            col(&q.low, i),
+        ));
     }
     Ok(out)
 }
 
 /// `?solo=1`: el último cierre positivo, sin redondear. Devuelve el JSON ya escrito.
 pub fn solo(texto: &str) -> Result<String, String> {
+    Ok(solo_de(dias(texto)?))
+}
+
+/// Lo mismo que `solo`, con los días ya leídos.
+pub fn solo_de(dias: Vec<Dia>) -> String {
     let mut s = String::from("{\"actual\":");
-    match dias(texto)?.into_iter().rfind(|d| d.c > 0.0) {
+    match dias.into_iter().rfind(|d| d.c > 0.0) {
         Some(d) => {
             js_en(&mut s, d.c);
             s.push_str(",\"t\":");
@@ -129,12 +150,17 @@ pub fn solo(texto: &str) -> Result<String, String> {
         None => s.push_str("null,\"t\":null"),
     }
     s.push('}');
-    Ok(s)
+    s
 }
 
 /// Serie completa: `[t, cierre, máximo, mínimo]` por día y los 8 picos más altos separados más de 182 días.
 pub fn completo(texto: &str) -> Result<String, String> {
-    let d: Vec<[f64; 4]> = dias(texto)?
+    Ok(completo_de(dias(texto)?))
+}
+
+/// Lo mismo que `completo`, con los días ya leídos.
+pub fn completo_de(dias: Vec<Dia>) -> String {
+    let d: Vec<[f64; 4]> = dias
         .into_iter()
         .filter(|d| d.c > 0.0)
         .map(|d| [d.t, r2(d.c), r2(d.h), r2(d.l)])
@@ -182,7 +208,7 @@ pub fn completo(texto: &str) -> Result<String, String> {
         s.push('}');
     }
     s.push_str("]}");
-    Ok(s)
+    s
 }
 
 #[cfg(test)]

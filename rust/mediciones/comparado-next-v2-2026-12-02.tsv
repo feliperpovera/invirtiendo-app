@@ -1,0 +1,4 @@
+ruta	cpu_mediana_ms	cpu_max_ms	pared_mediana_ms	cliente_mediana_ms	bytes	codigos	fallos
+/api/health	6.0	141	22.0	277	359	200	0
+/api/vix?v=2&solo=1	5.0	22	26.5	298	47	200	0
+/api/vix?v=2	13.0	119	38.5	421	169403	200	0

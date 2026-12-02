@@ -27,18 +27,21 @@ Meta: las rutas `/api` y su lógica (`src/lib`) en Rust sobre Cloudflare Workers
 | 7 | Caché del borde (`custom-worker.ts`) dentro del worker Rust | 0 | open |
 | 8 | `scripts/ranking.mjs` (GitHub Actions) llamando a la lógica Rust | 6 | open |
 
-## Resultado unidad 1 (2 dic, 20 peticiones intercaladas, CPU mediana)
+## Resultado unidad 1 (2 dic, 20 peticiones intercaladas por ruta, CPU)
 
-| Ruta | Next | Rust |
-|---|---|---|
-| /api/health | 8,5 ms | 2,0 ms |
-| /api/vix?solo=1 | 6,0 ms | 4,5 ms |
-| /api/vix (20 años) | 19,5 ms | 28,5 ms (1–6 ms con memoria, 28–53 ms sin ella: leer 530 KB de JSON en WebAssembly) |
+Segunda medición, con Yahoo leído por `JSON.parse` de JavaScript y memoria de 1 h como en Next:
 
-Tamaño comprimido: Next 1.141 KiB, Rust 233 KiB.
+| Ruta | Next mediana | Rust mediana | Rust peor 30% |
+|---|---|---|---|
+| /api/health | 6,0 ms | 7,0 ms | hasta 21 ms |
+| /api/vix?solo=1 | 5,0 ms | 2,0 ms | hasta 22 ms |
+| /api/vix (20 años) | 13,0 ms | 2,5 ms | 31–62 ms (memoria vacía en un isolate nuevo) |
+
+La primera medición (serde en WebAssembly) dio 28,5 ms de mediana en /api/vix; health dio 2,0 ms. La variación de health entre mediciones (2,0 → 7,0) muestra que 20 peticiones no bastan para afirmar diferencias pequeñas.
+Tamaño comprimido: Next 1.141 KiB, Rust 208 KiB.
 
 ## Fuera de alcance
 Pantallas React (`src/app/**/page.tsx`, `src/components/**`), por ADR-002.
 
 ## Preguntas abiertas
-- ¿Leer el JSON de Yahoo con `JSON.parse` de JavaScript (nativo) desde Rust para bajar el caso sin memoria de /api/vix?
+- ¿Por qué un isolate nuevo de Rust gasta 31–62 ms en /api/vix? Medir separado el arranque del WebAssembly y la lectura antes de mover tráfico real.

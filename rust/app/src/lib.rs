@@ -93,8 +93,13 @@ mod puerta {
             return (200, c, Some(smax));
         }
         let r = match grafico("^VIX", rango, "1d").await {
-            Ok(c) if solo => vix::solo(&c),
-            Ok(c) => vix::completo(&c),
+            Ok(texto) => dias_js(&texto).map(|d| {
+                if solo {
+                    vix::solo_de(d)
+                } else {
+                    vix::completo_de(d)
+                }
+            }),
             Err(e) => Err(e),
         };
         match r {
@@ -104,6 +109,53 @@ mod puerta {
             }
             Err(e) => (502, json!({ "error": e }).to_string(), None),
         }
+    }
+
+    /// Lee el JSON de Yahoo con `JSON.parse` de JavaScript (nativo del motor): en WebAssembly leer 530 KB
+    /// con serde cuesta 30–50 ms de CPU. Mismo resultado que `vix::dias` (lo prueban los casos).
+    fn dias_js(texto: &str) -> std::result::Result<Vec<vix::Dia>, String> {
+        use worker::js_sys::{Array, Reflect, JSON};
+        use worker::wasm_bindgen::JsValue;
+        let g = JSON::parse(texto).map_err(|_| {
+            format!(
+                "[yahoo] 502: respuesta no-JSON: {}",
+                texto.chars().take(80).collect::<String>()
+            )
+        })?;
+        let campo = |v: &JsValue, k: &str| {
+            Reflect::get(v, &JsValue::from_str(k)).unwrap_or(JsValue::UNDEFINED)
+        };
+        let chart = campo(&g, "chart");
+        let r = campo(&campo(&chart, "result"), "0");
+        if !r.is_object() {
+            let d = campo(&campo(&chart, "error"), "description")
+                .as_string()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "sin datos".into());
+            return Err(format!("[yahoo] 404: {d}"));
+        }
+        let q = campo(&campo(&campo(&r, "indicators"), "quote"), "0");
+        // Cada columna a un Vec<Option<f64>>: null (o falta) queda None, igual que isNum
+        let columna = |v: JsValue| -> Vec<Option<f64>> {
+            if Array::is_array(&v) {
+                Array::from(&v).iter().map(|x| x.as_f64()).collect()
+            } else {
+                Vec::new()
+            }
+        };
+        let ts = columna(campo(&r, "timestamp"));
+        let (c, o, h, l) = (
+            columna(campo(&q, "close")),
+            columna(campo(&q, "open")),
+            columna(campo(&q, "high")),
+            columna(campo(&q, "low")),
+        );
+        let en = |v: &Vec<Option<f64>>, i: usize| v.get(i).copied().flatten();
+        Ok(ts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, t)| vix::vela(*t, en(&c, i), en(&o, i), en(&h, i), en(&l, i)))
+            .collect())
     }
 
     /// `chart()` + `yfetch()` de yahoo.ts: hasta 4 intentos; ante 429/401/403 o fallo de red espera y,
