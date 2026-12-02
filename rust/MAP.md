@@ -17,8 +17,8 @@ Meta: las rutas `/api` y su lógica (`src/lib`) en Rust sobre Cloudflare Workers
 
 | # | Unidad | Depende de | Estado |
 |---|---|---|---|
-| 0 | Puerta de entrada en Rust (`rust/app`): pasa todo al worker de Next | — | open |
-| 1 | `/api/health`, `/api/vix` (cliente de gráficos de Yahoo) | 0 | open |
+| 0 | Puerta de entrada en Rust (`rust/app`): pasa todo al worker de Next | — | hecha 2026-12-02: invirtiendoo-rs.feliperesvera106.workers.dev; la principal sigue en Next |
+| 1 | `/api/health`, `/api/vix` (cliente de gráficos de Yahoo) | 0 | portada en invirtiendoo-rs: 6/6 casos iguales (`casos/comparar.sh`) y en vivo iguales; CPU de vix completo sin caché peor que Next, ver abajo |
 | 2 | `/api/series`, `/api/quote`, `/api/rendimientos`, `/api/search` (cotizaciones Yahoo/Finnhub, caché) | 1 | open |
 | 3 | `/api/movimientos`, `/api/ranking` (lectura Supabase) | 0 | open |
 | 4 | `/api/fear-greed`, `/api/valoracion-sp500` | 1 | open |
@@ -27,8 +27,18 @@ Meta: las rutas `/api` y su lógica (`src/lib`) en Rust sobre Cloudflare Workers
 | 7 | Caché del borde (`custom-worker.ts`) dentro del worker Rust | 0 | open |
 | 8 | `scripts/ranking.mjs` (GitHub Actions) llamando a la lógica Rust | 6 | open |
 
+## Resultado unidad 1 (2 dic, 20 peticiones intercaladas, CPU mediana)
+
+| Ruta | Next | Rust |
+|---|---|---|
+| /api/health | 8,5 ms | 2,0 ms |
+| /api/vix?solo=1 | 6,0 ms | 4,5 ms |
+| /api/vix (20 años) | 19,5 ms | 28,5 ms (1–6 ms con memoria, 28–53 ms sin ella: leer 530 KB de JSON en WebAssembly) |
+
+Tamaño comprimido: Next 1.141 KiB, Rust 233 KiB.
+
 ## Fuera de alcance
 Pantallas React (`src/app/**/page.tsx`, `src/components/**`), por ADR-002.
 
 ## Preguntas abiertas
-- Ninguna.
+- ¿Leer el JSON de Yahoo con `JSON.parse` de JavaScript (nativo) desde Rust para bajar el caso sin memoria de /api/vix?

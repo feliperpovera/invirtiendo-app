@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Pide cada ruta /api 5 veces con una URL única (sin caché del borde) y anota tiempo total y bytes.
-B=https://invirtiendoo.feliperesvera106.workers.dev
+B=${1:-https://invirtiendoo.feliperesvera106.workers.dev}
 RUTAS=(
   "/api/health"
   "/api/quote?symbols=NVDA,MSFT,QQQM"

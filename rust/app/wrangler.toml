@@ -1,0 +1,11 @@
+name = "invirtiendoo-rs"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-10-01"
+
+[build]
+command = "worker-build --release"
+
+# Todo lo que Rust no atiende todavía va al worker de Next (ADR-004)
+[[services]]
+binding = "NEXT"
+service = "invirtiendoo"
