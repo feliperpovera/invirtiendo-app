@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { leerPosiciones, leerMovimientos, leerResumen } from "@/lib/providers/portafolioPublico";
 import { leerRanking } from "@/lib/providers/ranking";
-import { nivelesIbkr } from "@/lib/providers/portafolioIbkr";
+import { nivelesIbkr, dividendosPorAnio } from "@/lib/providers/portafolioIbkr";
 import { PortafolioVsSP } from "@/components/PortafolioVsSP";
 import { CuentaViva, PortafolioEnVivo, RendimientoCuenta, PctAnioVivo } from "@/components/PortafolioVivo";
 import { PosicionesGraficas } from "@/components/PosicionesGraficas";
@@ -28,6 +28,8 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
   const cuenta = CUENTAS.some((c) => c.id === pedida) ? pedida! : "principal";
   const principal = cuenta === "principal";
   const [pos, mov, res, rk, niveles] = await Promise.all([leerPosiciones(cuenta), leerMovimientos(cuenta), principal ? leerResumen() : Promise.resolve(null), leerRanking(200), principal ? nivelesIbkr().catch(() => []) : Promise.resolve([])]);
+  const divs: Record<string, number> = principal ? await dividendosPorAnio().catch(() => ({})) : {};
+  const divTexto = Object.entries(divs).sort((a, b) => Number(b[0]) - Number(a[0])).map(([y, v]) => y + ": $" + v.toFixed(2)).join(" · ");
   // Rentabilidad por año calendario: % ponderado por tiempo (último nivel del año / último del año anterior)
   const anios = [...new Set([...niveles.map((n) => new Date(n.t).getUTCFullYear()), ...mov.map((m) => Number(m.fecha.slice(0, 4)))])].sort((a, b) => b - a);
   const anioActual = anios[0];
@@ -92,7 +94,7 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
               </Card>
             ))}
           </div>
-          {principal && <p className="text-xs text-ink-soft">{"% = rentabilidad ponderada por tiempo, calculada con nuestras órdenes y los cierres de mercado (los aportes no cuentan como ganancia; sin dividendos, comisiones ni efectivo). "}</p>}
+          {principal && <p className="text-xs text-ink-soft">{"% = rentabilidad ponderada por tiempo, calculada con nuestras órdenes y los cierres de mercado (los aportes no cuentan como ganancia). Incluye los dividendos brutos en su fecha ex-dividendo"}{divTexto ? " (" + divTexto + ")" : ""}{"; no descuenta la retención de impuestos ni las comisiones, y no cuenta el efectivo."}</p>}
         </section>
       )}
 

@@ -12,7 +12,7 @@ export const diaUTC = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
  * Rendimiento ponderado por tiempo (TWR) calculado SOLO con las órdenes guardadas (fecha, cantidad, precio)
  * y los cierres diarios de Yahoo: no depende de IBKR. Cada compra entra al precio pagado y cada venta sale
  * al precio vendido, así las ganancias o pérdidas realizadas quedan dentro de la curva.
- * ponytail: no cuenta dividendos ni el efectivo sin invertir.
+ * Suma los dividendos brutos en su fecha ex-dividendo. ponytail: sin retención de impuestos ni efectivo sin invertir.
  */
 export function nivelesIbkr(): Promise<PricePoint[]> {
   return cached("mov:niveles", 15 * 60 * 1000, async () => (await calcular()).niveles);
@@ -28,6 +28,11 @@ export async function pesosApertura() {
   return (await calcular()).apertura;
 }
 
+/** Dividendos brutos cobrados por año (dividendo por acción × acciones que se tenían al abrir el día ex-dividendo). */
+export async function dividendosPorAnio() {
+  return (await calcular()).dividendos;
+}
+
 const calcular = () =>
   cached("mov:calc", 15 * 60 * 1000, async () => {
     const mov = (await leerMovimientos("principal")).filter((m) => m.cantidad && m.precio).reverse(); // viejo → nuevo
@@ -40,6 +45,12 @@ const calcular = () =>
       for (const p of series[k]?.points ?? []) m.set(aDia(p.t), p.c), dias.add(aDia(p.t));
       cierres.set(t, m);
     });
+    // Dividendo por acción de cada ticker en su día ex-dividendo
+    const divs = new Map<number, Array<[string, number]>>();
+    tickers.forEach((t, k) => {
+      for (const x of series[k]?.dividendos ?? []) divs.set(aDia(x.t), [...(divs.get(aDia(x.t)) ?? []), [t, x.monto]]);
+    });
+    const dividendos: Record<number, number> = {};
     const ultimo = new Map<string, number>();
     const h = new Map<string, number>();
     const valor = () => [...h].reduce((s, [t, q]) => s + q * (ultimo.get(t) ?? 0), 0);
@@ -53,6 +64,10 @@ const calcular = () =>
     for (const d of [...dias].sort((a, b) => a - b)) {
       const antes = valor();
       apertura = pesar();
+      // Cobra el dividendo quien tenía la acción antes del día ex-dividendo: las cantidades con que abre el día.
+      // Bruto: IBKR descuenta además la retención de impuestos, que aquí no se conoce.
+      const div = (divs.get(d) ?? []).reduce((a, [t, monto]) => a + (h.get(t) ?? 0) * monto, 0);
+      if (div) dividendos[new Date(d).getUTCFullYear()] = (dividendos[new Date(d).getUTCFullYear()] ?? 0) + div;
       let flujo = 0;
       while (j < mov.length && diaUTC(mov[j].fecha) <= d) {
         const m = mov[j++], q = Number(m.cantidad), px = Number(m.precio), s = m.tipo === "venta" ? -1 : 1;
@@ -63,8 +78,8 @@ const calcular = () =>
       if (!j) continue;
       for (const t of h.keys()) { const c = cierres.get(t)?.get(d); if (c) ultimo.set(t, c); }
       const base = antes + flujo;
-      if (base > 0) nivel *= valor() / base;
+      if (base > 0) nivel *= (valor() + div) / base;
       niveles.push({ t: d, c: nivel });
     }
-    return { niveles, pesos: pesar(), apertura };
+    return { niveles, pesos: pesar(), apertura, dividendos };
   });

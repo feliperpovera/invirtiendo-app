@@ -213,8 +213,8 @@ export async function yahooSerie(
   range: string,
   interval: string,
   ttlMs: number,
-): Promise<{ points: PricePoint[]; prevClose: number | null; sesiones: number[] }> {
-  return cached(`yh:serie3:${symbol}:${range}:${interval}`, ttlMs, async () => {
+): Promise<{ points: PricePoint[]; prevClose: number | null; sesiones: number[]; dividendos: Array<{ t: number; monto: number }> }> {
+  return cached(`yh:serie4:${symbol}:${range}:${interval}`, ttlMs, async () => {
     const r = await chart(symbol, range, interval);
     return {
       points: toPoints(r),
@@ -222,6 +222,8 @@ export async function yahooSerie(
       // Todas las barras, también las que llegan sin cierre: en diario Yahoo deja vacía por
       // horas la de la sesión anterior, y hay que saber qué día era para completarla.
       sesiones: (r.timestamp ?? []).map((t) => t * 1000),
+      // Dividendo por acción en su fecha ex-dividendo, dentro del rango pedido
+      dividendos: Object.values(r.events?.dividends ?? {}).map((x) => ({ t: x.date * 1000, monto: x.amount })).sort((a, b) => a.t - b.t),
     };
   });
 }
