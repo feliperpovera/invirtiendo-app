@@ -35,12 +35,18 @@ export function PriceFairValueChart({
   current,
   asOf,
   height = 320,
+  ops = [],
+  costo = null,
 }: {
   history: PriceHistory;
   fv: FvHistory | null;
   current: number;
   asOf: number;
   height?: number;
+  /** Nuestras compras y ventas: se marcan al precio pagado o vendido */
+  ops?: Array<{ t: number; precio: number; venta: boolean; texto: string }>;
+  /** Nuestro precio promedio de compra */
+  costo?: number | null;
 }) {
   const [range, setRange] = useState<RangeKey>("2A");
   const [hover, setHover] = useState<number | null>(null);
@@ -233,6 +239,7 @@ export function PriceFairValueChart({
     marks.push({ label, text: fuera + fmtMoney(v, 0), color, y: clamp(y, PAD.t, H - PAD.b) });
   };
   push("precio", current, "var(--ink)");
+  push("costo", costo, "var(--terracotta-deep)");
   if (fv) {
     push("fvhoy", fv.fairValueNow, "var(--olive-deep)");
     const visible = (fv.targetDate - asOf) <= (t1 - asOf) * 1.02;
@@ -410,6 +417,17 @@ export function PriceFairValueChart({
               {mk.text}
             </span>
           ))}
+          {isNum(costo) && Y(costo) > PAD.t && Y(costo) < H - PAD.b && (
+            <span className="absolute border-t border-dashed" style={{ left: `${(PAD.l / W) * 100}%`, width: `${((W - PAD.r - PAD.l) / W) * 100}%`, top: `${(Y(costo) / H) * 100}%`, borderColor: "var(--terracotta-deep)" }} />
+          )}
+          {ops.filter((o) => o.t >= t0 && o.t <= t1).map((o, i) => (
+            <span
+              key={`op${i}`}
+              title={o.texto}
+              className="absolute -translate-x-1/2 -translate-y-1/2 h-3 w-3 rounded-full border-2 pointer-events-auto cursor-help"
+              style={{ left: `${(X(o.t) / W) * 100}%`, top: `${(clamp(Y(o.precio), PAD.t, H - PAD.b) / H) * 100}%`, background: o.venta ? "var(--terracotta)" : "var(--olive-deep)", borderColor: "var(--paper)" }}
+            />
+          ))}
           {marcasVela.map((p) => {
             const b = price[p.i];
             const alc = p.tipo === "alcista";
@@ -492,6 +510,8 @@ export function PriceFairValueChart({
           <span className="w-4 h-0.5 rounded" style={{ background: "var(--sig-watch)" }} />EMA 100
         </button>
         {marcasVela.length > 0 && <span className="text-ink-soft"><b className="text-sig-strong">▲</b>/<b className="text-sig-avoid">▼</b> = patrón de velas</span>}
+        {ops.length > 0 && <span className="text-ink-soft"><b className="text-olive-deep">●</b> compra · <b className="text-terracotta">●</b> venta nuestras</span>}
+        {isNum(costo) && <span className="text-ink-soft"><b className="text-terracotta-deep">┄</b> nuestro precio promedio</span>}
         {earn.length > 0 && <span className="text-ink-soft">R = resultados</span>}
         {divs.length > 0 && <span className="text-ink-soft">D = dividendo</span>}
       </div>

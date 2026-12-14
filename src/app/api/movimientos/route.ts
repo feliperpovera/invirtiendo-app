@@ -5,5 +5,5 @@ import { leerMovimientos } from "@/lib/providers/portafolioPublico";
 export async function GET(req: NextRequest) {
   const c = req.nextUrl.searchParams.get("cuenta") ?? "principal";
   const m = await leerMovimientos(/^[a-z]{1,12}$/.test(c) ? c : "principal");
-  return Response.json(m.map((x) => ({ fecha: x.fecha, ticker: x.ticker, tipo: x.tipo, pct: x.pct_posicion, rent: x.rent_pct })), { headers: { "Cache-Control": "s-maxage=300" } });
+  return Response.json(m.map((x) => ({ fecha: x.fecha, ticker: x.ticker, tipo: x.tipo, pct: x.pct_posicion, rent: x.rent_pct, cantidad: x.cantidad, precio: x.precio, monto: x.monto, pnl: x.pnl_realizado })), { headers: { "Cache-Control": "s-maxage=300" } });
 }
