@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Evaluation } from "@/lib/analysis/types";
 import { EvaluationView } from "@/components/evaluation/EvaluationView";
+import { EtfView } from "@/components/EtfView";
 import { Card, Eyebrow } from "@/components/ui";
 import Loading from "./loading";
 
@@ -34,6 +35,7 @@ export function EvaluacionCliente({ symbol }: { symbol: string }) {
 
   if (ev) return <EvaluationView ev={ev} />;
   if (!error) return <Loading />;
+  if (error.etf) return <EtfView symbol={symbol} />;
   return (
     <div className="pt-10 max-w-2xl mx-auto">
       <Card>

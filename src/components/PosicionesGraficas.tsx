@@ -58,7 +58,7 @@ function Mini({ s, ops }: { s: Serie; ops: Array<{ t: number; venta: boolean }> 
 }
 
 /** Cada posición del portafolio en su propia gráfica, sobre la misma línea de tiempo que la cuenta. */
-export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]; movimientos: Array<{ fecha: string; ticker: string; tipo: string }> }) {
+export function PosicionesGraficas({ tickers, movimientos, titulo, nota }: { tickers: string[]; movimientos: Array<{ fecha: string; ticker: string; tipo: string }>; titulo?: string; nota?: string }) {
   const [rango, setRango] = useState<(typeof RANGOS)[number]>("SEM");
   const [series, setSeries] = useState<Record<string, Serie>>({});
   useEffect(() => {
@@ -81,7 +81,7 @@ export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <Eyebrow>{rango === "SEM" ? "Velas semanales · cada acción, últimos 6 meses" : "Cada acción, una a una"}</Eyebrow>
+        <Eyebrow>{titulo ? titulo + (rango === "SEM" ? " · velas semanales, 6 meses" : "") : rango === "SEM" ? "Velas semanales · cada acción, últimos 6 meses" : "Cada acción, una a una"}</Eyebrow>
         <SelectOrden ctl={ctl} opciones={[["valor", "Posición"], ["ticker", "Acción"], ["precio", "Precio"], ["cambio", "Cambio %"]]} />
         <div role="group" aria-label="Periodo" className="flex flex-wrap gap-1">
           {RANGOS.map((r) => (
@@ -115,7 +115,9 @@ export function PosicionesGraficas({ tickers, movimientos }: { tickers: string[]
           );
         })}
       </div>
-      <p className="text-xs text-ink-soft mt-2">{rango === "SEM" ? "Cada vela es una semana: verde si cerró arriba de su apertura, roja si cerró abajo. " : ""}Línea punteada = precio al inicio del periodo. Puntos: <b className="text-olive-deep">● compra</b> y <b className="text-terracotta">● venta</b> nuestras dentro del periodo.</p>
+      {nota ? <p className="text-xs text-ink-soft mt-2">{nota}</p> : (
+        <p className="text-xs text-ink-soft mt-2">{rango === "SEM" ? "Cada vela es una semana: verde si cerró arriba de su apertura, roja si cerró abajo. " : ""}Línea punteada = precio al inicio del periodo. Puntos: <b className="text-olive-deep">● compra</b> y <b className="text-terracotta">● venta</b> nuestras dentro del periodo.</p>
+      )}
     </section>
   );
 }

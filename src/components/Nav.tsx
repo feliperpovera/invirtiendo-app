@@ -9,6 +9,7 @@ const links = [
   { href: "/", label: "Analizar" },
   { href: "/portafolio", label: "Portafolio" },
   { href: "/ranking", label: "Ranking" },
+  { href: "/etfs", label: "ETFs" },
   { href: "/miedo-codicia", label: "Fear & Greed" },
 ];
 
