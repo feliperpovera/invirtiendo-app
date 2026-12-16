@@ -358,7 +358,7 @@ export function PortafolioVsSP({ cuenta = "principal", titulo = "Portafolio Invi
                 <span className="absolute inline-flex h-full w-full rounded-full bg-terracotta opacity-60 motion-safe:animate-ping" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-terracotta" />
               </span>
-              En vivo · se actualiza cada minuto{cuenta === "principal" ? " · calculado con nuestras órdenes y precios de mercado" : " · estimado con las posiciones actuales"}
+              En vivo · se actualiza cada minuto{cuenta === "principal" ? " · IBKR hasta el 26 de octubre, luego nuestras órdenes y precios de mercado" : " · estimado con las posiciones actuales"}
             </p>
           )}
         </div>
@@ -432,7 +432,7 @@ export function PortafolioVsSP({ cuenta = "principal", titulo = "Portafolio Invi
             </p>
           ) : (
           <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-            Cuenta real de Invirtiendoo en Interactive Brokers, empezó en diciembre de 2025: en 1, 3 y 5 años el S&amp;P se ve completo y el portafolio arranca ese día, pegado a su línea. Rendimiento ponderado por tiempo (TWR): los aportes nuevos no cuentan como ganancia. Se calcula con nuestras órdenes (al precio pagado o vendido) y los cierres de mercado; incluye los dividendos brutos (sin la retención de impuestos); no incluye comisiones ni el efectivo, así que puede diferir de IBKR. El S&amp;P 500 es el índice de precio, sin dividendos: eso favorece al portafolio en cerca de 1,2 puntos por año. &quot;1D&quot; usa las posiciones con que abrió la sesión. Rendimientos pasados no aseguran resultados futuros.
+            Cuenta real de Invirtiendoo en Interactive Brokers, empezó en diciembre de 2025: en 1, 3 y 5 años el S&amp;P se ve completo y el portafolio arranca ese día, pegado a su línea. Rendimiento ponderado por tiempo (TWR): los aportes nuevos no cuentan como ganancia. Es el dato oficial de IBKR hasta el 26 de octubre de 2026; desde ahí se calcula con nuestras órdenes, comisiones, dividendos brutos y cierres de mercado, sin contar el efectivo, así que puede diferir un poco de IBKR. El S&amp;P 500 es el índice de precio, sin dividendos: eso favorece al portafolio en cerca de 1,2 puntos por año. &quot;1D&quot; usa las posiciones con que abrió la sesión. Rendimientos pasados no aseguran resultados futuros.
           </p>
           )}
         </>

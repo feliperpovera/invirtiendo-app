@@ -94,7 +94,7 @@ export default async function PortafolioPage({ searchParams }: { searchParams: P
               </Card>
             ))}
           </div>
-          {principal && <p className="text-xs text-ink-soft">{"% = rentabilidad ponderada por tiempo, calculada con nuestras órdenes y los cierres de mercado (los aportes no cuentan como ganancia). Incluye los dividendos brutos en su fecha ex-dividendo"}{divTexto ? " (" + divTexto + ")" : ""}{"; no descuenta la retención de impuestos ni las comisiones, y no cuenta el efectivo."}</p>}
+          {principal && <p className="text-xs text-ink-soft">{"% = rentabilidad ponderada por tiempo (los aportes no cuentan como ganancia): dato oficial de IBKR hasta el 26 de octubre de 2026 y, desde ahí, calculada con nuestras órdenes, sus comisiones y los cierres de mercado. Dividendos brutos estimados por año"}{divTexto ? " (" + divTexto + ")" : ""}{". Desde el 27 de octubre no descuenta la retención de impuestos ni cuenta el efectivo."}</p>}
         </section>
       )}
 

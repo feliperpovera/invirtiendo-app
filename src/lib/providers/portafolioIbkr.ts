@@ -1,7 +1,7 @@
 /** Portafolio principal calculado con las órdenes guardadas en Supabase y cierres de Yahoo (el nombre "Ibkr" es histórico). */
 import { cached } from "./cache";
 import { yahooSerie } from "./yahoo";
-import { leerMovimientos } from "./portafolioPublico";
+import { leerMovimientos, leerNivelesOficiales } from "./portafolioPublico";
 import { aDia } from "@/lib/analysis/portafolio";
 import type { PricePoint } from "@/lib/analysis/types";
 
@@ -9,7 +9,7 @@ import type { PricePoint } from "@/lib/analysis/types";
 export const diaUTC = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
 
 /**
- * Rendimiento ponderado por tiempo (TWR) calculado SOLO con las órdenes guardadas (fecha, cantidad, precio)
+ * Rendimiento ponderado por tiempo (TWR): oficial de IBKR hasta su último dato y luego calculado con las órdenes guardadas (fecha, cantidad, precio)
  * y los cierres diarios de Yahoo: no depende de IBKR. Cada compra entra al precio pagado y cada venta sale
  * al precio vendido, así las ganancias o pérdidas realizadas quedan dentro de la curva.
  * Suma los dividendos brutos en su fecha ex-dividendo. ponytail: sin retención de impuestos ni efectivo sin invertir.
@@ -33,8 +33,21 @@ export async function dividendosPorAnio() {
   return (await calcular()).dividendos;
 }
 
+/**
+ * Manda el dato oficial de IBKR hasta su último día; desde ahí sigue el cálculo propio, encadenado al mismo nivel.
+ * (El cálculo propio no ve el efectivo ni la hora de los depósitos: en oct 2026 iba ~2-3 puntos por encima de IBKR.)
+ */
+export function empalmar(oficial: PricePoint[], propio: PricePoint[]): PricePoint[] {
+  const ult = oficial.at(-1);
+  const ancla = ult && propio.filter((p) => p.t <= ult.t).at(-1);
+  if (!ult || !ancla) return propio;
+  return [...oficial, ...propio.filter((p) => p.t > ult.t).map((p) => ({ ...p, c: (ult.c * p.c) / ancla.c }))];
+}
+
 const calcular = () =>
   cached("mov:calc", 15 * 60 * 1000, async () => {
+    const oficial = (await leerNivelesOficiales()).map((f) => ({ t: diaUTC(f.fecha), c: Number(f.nivel) })).filter((p) => p.c > 0);
+    if (!oficial.length) throw new Error("Sin la serie oficial de IBKR"); // mejor sin dato que uno ~3 puntos inflado
     const mov = (await leerMovimientos("principal")).filter((m) => m.cantidad && m.precio).reverse(); // viejo → nuevo
     const tickers = [...new Set(mov.map((m) => m.ticker))];
     const series = await Promise.all(tickers.map((t) => yahooSerie(t, "2y", "1d", 15 * 60 * 1000).catch(() => null)));
@@ -68,18 +81,23 @@ const calcular = () =>
       // Bruto: IBKR descuenta además la retención de impuestos, que aquí no se conoce.
       const div = (divs.get(d) ?? []).reduce((a, [t, monto]) => a + (h.get(t) ?? 0) * monto, 0);
       if (div) dividendos[new Date(d).getUTCFullYear()] = (dividendos[new Date(d).getUTCFullYear()] ?? 0) + div;
-      let flujo = 0;
+      let compras = 0, ventas = 0, comisiones = 0;
       while (j < mov.length && diaUTC(mov[j].fecha) <= d) {
         const m = mov[j++], q = Number(m.cantidad), px = Number(m.precio), s = m.tipo === "venta" ? -1 : 1;
         h.set(m.ticker, Math.max(0, (h.get(m.ticker) ?? 0) + s * q));
-        flujo += s * q * px;
+        const monto = Number(m.monto ?? q * px);
+        if (s > 0) compras += monto;
+        else ventas += monto;
+        comisiones += Number(m.comision ?? 0);
         if (!ultimo.has(m.ticker)) ultimo.set(m.ticker, px);
       }
       if (!j) continue;
       for (const t of h.keys()) { const c = cierres.get(t)?.get(d); if (c) ultimo.set(t, c); }
-      const base = antes + flujo;
-      if (base > 0) nivel *= (valor() + div) / base;
+      // Lo comprado entra al inicio del día y lo vendido sale al final, a su precio. Restar la venta de la base
+      // (como antes) achicaba el denominador y exageraba el movimiento de esos días.
+      const base = antes + compras;
+      if (base > 0) nivel *= (valor() + ventas + div - comisiones) / base;
       niveles.push({ t: d, c: nivel });
     }
-    return { niveles, pesos: pesar(), apertura, dividendos };
+    return { niveles: empalmar(oficial, niveles), pesos: pesar(), apertura, dividendos };
   });
